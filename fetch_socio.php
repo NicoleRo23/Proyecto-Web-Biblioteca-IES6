@@ -1,10 +1,11 @@
 <?php
 require_once "includes/conexion.php";
 
-// Si se envía un DNI, filtramos por ese socio
-if (isset($_GET['dni']) && $_GET['dni'] !== "") {
-    $dni = $_GET['dni'];
+$q   = isset($_GET['q'])   ? trim($_GET['q'])   : "";
+$dni = isset($_GET['dni']) ? trim($_GET['dni']) : "";
 
+// 1) Si viene DNI específico (por ejemplo desde verificar), filtramos solo por DNI exacto
+if ($dni !== "") {
     $stmt = $conn->prepare("
         SELECT s.dni, s.nombre, s.apellido, s.tipo_socio, 
                s.fecha_alta, c.nombre AS carrera
@@ -18,18 +19,31 @@ if (isset($_GET['dni']) && $_GET['dni'] !== "") {
 
 } else {
 
-    // Listar todos los socios
-    $query = "
+    // 2) Consulta base
+    $sql = "
         SELECT s.dni, s.nombre, s.apellido, s.tipo_socio, 
                s.fecha_alta, c.nombre AS carrera
         FROM socio s
         LEFT JOIN carrera c ON s.id_carrera = c.id_carrera
-        ORDER BY s.apellido, s.nombre
     ";
-    $result = $conn->query($query);
+
+    // 3) Si viene texto de búsqueda (q), filtramos por DNI, nombre, apellido o carrera
+    if ($q !== "") {
+        $qLike = '%' . $conn->real_escape_string($q) . '%';
+        $sql .= "
+            WHERE s.dni LIKE '$qLike'
+               OR s.nombre LIKE '$qLike'
+               OR s.apellido LIKE '$qLike'
+               OR c.nombre LIKE '$qLike'
+        ";
+    }
+
+    $sql .= " ORDER BY s.apellido, s.nombre";
+
+    $result = $conn->query($sql);
 }
 
-if ($result->num_rows > 0) {
+if ($result && $result->num_rows > 0) {
     echo "<table class='tabla-socios'>
             <thead>
                 <tr>
